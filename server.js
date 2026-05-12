@@ -7,9 +7,13 @@ const connectDB = require("./src/config/db");
 const app = express();
 
 // 🔥 CORS FIRST
+const corsOrigins = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(",").map((origin) => origin.trim())
+  : ["http://localhost:5173"];
+
 app.use(
   cors({
-    origin: true,
+    origin: corsOrigins,
     credentials: true,
   }),
 );
