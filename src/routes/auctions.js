@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const auctionCtrl = require('../controllers/auctionController');
 const financeCtrl = require('../controllers/financeController');
-const { requireAuth, requireAdmin } = require('../middleware/auth');
+const { requireAuth, requireAdmin, requireSeller } = require('../middleware/auth');
 const sellerCtrl = require('../controllers/sellerController');
 const subscriptionCtrl = require('../controllers/subscriptionController');
 
@@ -24,13 +24,17 @@ router.post('/deposit', requireAuth, financeCtrl.createDeposit);
 router.post('/save-bank', requireAuth, financeCtrl.saveBank);
 router.post('/bid', requireAuth, auctionCtrl.placeBid);
 
+// Stripe Deposits
+router.post('/stripe-deposit', requireAuth, financeCtrl.createStripeDeposit);
+router.post('/verify-stripe-deposit', requireAuth, financeCtrl.verifyStripeDeposit);
+
 // Listings
 const listingCtrl = require('../controllers/listingController');
-router.get('/listings', requireAuth, listingCtrl.getListings);
-router.post('/listings/create', requireAuth, listingCtrl.createListing);
+router.get('/listings', requireAuth, requireSeller, listingCtrl.getListings);
+router.post('/listings/create', requireAuth, requireSeller, listingCtrl.createListing);
 
 // Seller
-router.get('/seller/dashboard', requireAuth, sellerCtrl.sellerDashboard);
+router.get('/seller/dashboard', requireAuth, requireSeller, sellerCtrl.sellerDashboard);
 
 // Admin
 const adminCtrl = require('../controllers/adminController');

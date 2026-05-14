@@ -6,7 +6,7 @@ const Wallet = require('../models/wallet');
 
 exports.register = async (req, res) => {
   try {
-    const { username, password, email } = req.body;
+    const { username, password, email, is_seller } = req.body;
     if (!username || !password || !email) return res.status(400).json({ error: 'All fields required' });
 
     const exists = await User.findOne({ $or: [{ username }, { email }] });
@@ -15,7 +15,12 @@ exports.register = async (req, res) => {
     const hash = await bcrypt.hash(password, 10);
     const user = await User.create({ username, email, password: hash, is_active: false });
 
-    await UserProfile.create({ user: user._id, is_seller: false, status: 'pending' });
+    await UserProfile.create({ 
+      user: user._id, 
+      is_seller: !!is_seller, 
+      status: 'pending',
+      role: is_seller ? 'seller' : 'user'
+    });
     await Wallet.create({ user: user._id });
 
     return res.json({ message: 'Registered successfully. Await admin approval.' });
@@ -43,6 +48,10 @@ exports.login = async (req, res) => {
     const ok = await bcrypt.compare(password, user.password);
     if (!ok) return res.status(400).json({ error: 'Invalid credentials' });
 
+    if (!user.is_active && !user.is_staff) {
+      return res.status(403).json({ error: 'Account pending admin approval. Please wait for verification.' });
+    }
+
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET || 'replace_this_with_a_strong_secret', { expiresIn: process.env.JWT_EXPIRES_IN || '7d' });
 
     res.cookie('access_token', token, { 
@@ -50,7 +59,17 @@ exports.login = async (req, res) => {
       sameSite: 'Lax',
       path: '/' 
     });
-    return res.json({ message: 'Login successful', is_admin: user.is_staff, token });
+
+    const profile = await UserProfile.findOne({ user: user._id });
+
+    return res.json({ 
+      message: 'Login successful', 
+      is_admin: user.is_staff, 
+      token,
+      profile: profile ? {
+        ...profile.toObject(),
+      } : null
+    });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

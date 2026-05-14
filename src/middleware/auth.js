@@ -22,7 +22,8 @@ exports.requireAuth = async (req, res, next) => {
       return res.status(401).json({ error: "Unauthorized", reason: "User not found" });
     }
 
-    if (!user.is_active) {
+    // Allow staff always, otherwise check is_active
+    if (!user.is_staff && !user.is_active) {
       return res.status(403).json({ error: "Account not approved yet", reason: "Account inactive" });
     }
 
@@ -36,7 +37,19 @@ exports.requireAuth = async (req, res, next) => {
 
 exports.requireAdmin = (req, res, next) => {
   if (!req.user || !req.user.is_staff) {
-    return res.status(403).json({ error: "Admin required" });
+    return res.status(403).json({ error: "Admin access required" });
+  }
+  next();
+};
+
+exports.requireSeller = async (req, res, next) => {
+  if (!req.user) return res.status(401).json({ error: "Unauthorized" });
+  
+  const UserProfile = require("../models/userProfile");
+  const profile = await UserProfile.findOne({ user: req.user._id });
+  
+  if (!profile || !profile.is_seller) {
+    return res.status(403).json({ error: "Seller access required" });
   }
   next();
 };
